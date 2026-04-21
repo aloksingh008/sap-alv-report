@@ -1,0 +1,87 @@
+REPORT z_alv_material_sales.
+
+*---------------------------------------------------------------------*
+* TABLE DECLARATIONS
+*---------------------------------------------------------------------*
+TABLES: mara, vbak, vbap, makt.
+
+*---------------------------------------------------------------------*
+* TYPE DECLARATION
+*---------------------------------------------------------------------*
+TYPES: BEGIN OF ty_data,
+         matnr TYPE mara-matnr,
+         mtart TYPE mara-mtart,
+         maktx TYPE makt-maktx,
+         vbeln TYPE vbak-vbeln,
+         erdat TYPE vbak-erdat,
+         posnr TYPE vbap-posnr,
+         kwmeng TYPE vbap-kwmeng,
+       END OF ty_data.
+
+*---------------------------------------------------------------------*
+* INTERNAL TABLES
+*---------------------------------------------------------------------*
+DATA: it_data TYPE TABLE OF ty_data,
+      wa_data TYPE ty_data.
+
+*---------------------------------------------------------------------*
+* SELECTION SCREEN
+*---------------------------------------------------------------------*
+SELECT-OPTIONS: s_matnr FOR mara-matnr,
+                s_vbeln FOR vbak-vbeln.
+
+*---------------------------------------------------------------------*
+* START-OF-SELECTION
+*---------------------------------------------------------------------*
+START-OF-SELECTION.
+
+  PERFORM fetch_data.
+  PERFORM display_alv.
+
+*---------------------------------------------------------------------*
+* FETCH DATA
+*---------------------------------------------------------------------*
+FORM fetch_data.
+
+  SELECT a~matnr a~mtart b~maktx
+         c~vbeln c~erdat
+         d~posnr d~kwmeng
+    INTO TABLE it_data
+    FROM mara AS a
+    INNER JOIN makt AS b ON a~matnr = b~matnr
+    INNER JOIN vbap AS d ON a~matnr = d~matnr
+    INNER JOIN vbak AS c ON d~vbeln = c~vbeln
+    WHERE a~matnr IN s_matnr
+      AND c~vbeln IN s_vbeln
+      AND b~spras = sy-langu.
+
+ENDFORM.
+
+*---------------------------------------------------------------------*
+* DISPLAY ALV
+*---------------------------------------------------------------------*
+FORM display_alv.
+
+  DATA: lo_alv TYPE REF TO cl_salv_table.
+
+  TRY.
+      cl_salv_table=>factory(
+        IMPORTING
+          r_salv_table = lo_alv
+        CHANGING
+          t_table      = it_data ).
+
+      " Set title
+      lo_alv->get_display_settings( )->set_list_header( 'Material & Sales Report' ).
+
+      " Optimize column width
+      lo_alv->get_columns( )->set_optimize( abap_true ).
+
+      " Display ALV
+      lo_alv->display( ).
+
+    CATCH cx_salv_msg.
+      MESSAGE 'Error displaying ALV report' TYPE 'E'.
+  ENDTRY.
+
+ENDFORM.
